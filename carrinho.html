@@ -1471,7 +1471,7 @@ QNL 06 Chácara 18 - Taguatinga, Brasília - DF</a></p>
 										</div>
 										<div class="jp-virtual-card__form">
 											<div class="jp-cart-field">
-												<label for="jp-card-de">De</label>
+												<label for="jp-card-de">De <span class="jp-cart-field__required">*</span></label>
 												<input id="jp-card-de" name="cardDe" type="text" autocomplete="name" placeholder="Seu nome" />
 											</div>
 											<div class="jp-cart-field">
@@ -1722,7 +1722,8 @@ QNL 06 Chácara 18 - Taguatinga, Brasília - DF</a></p>
 					giftMessageState.de = '';
 				}
 				if (!String(giftMessageState.de || '').trim()) {
-					giftMessageState.de = defaults.de;
+					var storedCustomer = cart.readGuestCustomer ? cart.readGuestCustomer() : null;
+					giftMessageState.de = storedCustomer && storedCustomer.name ? storedCustomer.name : defaults.de;
 				}
 				if (giftMessageState.mensagem === 'Mensagem de teste') {
 					giftMessageState.mensagem = '';
@@ -1750,7 +1751,11 @@ QNL 06 Chácara 18 - Taguatinga, Brasília - DF</a></p>
 				if (!(nameInput instanceof HTMLInputElement)) {
 					return;
 				}
-				cardDeInput.value = nameInput.value;
+				var nameValue = nameInput.value.trim();
+				if (!nameValue) {
+					return;
+				}
+				cardDeInput.value = nameValue;
 				updateGiftPreview();
 			}
 
@@ -2123,6 +2128,7 @@ QNL 06 Chácara 18 - Taguatinga, Brasília - DF</a></p>
 					if (state.nameMissing || state.emailMissing || state.emailInvalid) {
 						return null;
 					}
+					cart.writeGuestCustomer({ name: state.name, email: state.email });
 					return { name: state.name, email: state.email };
 				}
 				var nameMessage = state.nameMissing ? 'Informe seu nome.' : '';
@@ -2154,11 +2160,16 @@ QNL 06 Chácara 18 - Taguatinga, Brasília - DF</a></p>
 				if (state.nameMissing || state.emailMissing || state.emailInvalid) {
 					return null;
 				}
+				cart.writeGuestCustomer({ name: state.name, email: state.email });
 				return { name: state.name, email: state.email };
 			}
 
 			function getCheckoutCustomer() {
-				return validateCheckoutForm(false);
+				var validCustomer = validateCheckoutForm(false);
+				if (validCustomer) {
+					return validCustomer;
+				}
+				return cart.readGuestCustomer ? cart.readGuestCustomer() : null;
 			}
 
 			function getDefaultRedirectUrl() {
@@ -2378,6 +2389,18 @@ QNL 06 Chácara 18 - Taguatinga, Brasília - DF</a></p>
 
 			renderCardGrid();
 			hydrateGiftMessageForm(cart.readCart());
+
+			var initialCustomer = cart.readGuestCustomer ? cart.readGuestCustomer() : null;
+			if (initialCustomer) {
+				var guestNameInput = document.getElementById('jp-guest-name');
+				var guestEmailInput = document.getElementById('jp-guest-email');
+				if (guestNameInput instanceof HTMLInputElement && !guestNameInput.value.trim() && initialCustomer.name) {
+					guestNameInput.value = initialCustomer.name;
+				}
+				if (guestEmailInput instanceof HTMLInputElement && !guestEmailInput.value.trim() && initialCustomer.email) {
+					guestEmailInput.value = initialCustomer.email;
+				}
+			}
 
 			document.querySelectorAll('.jp-cart-tab').forEach(function (button) {
 				button.addEventListener('click', function () {

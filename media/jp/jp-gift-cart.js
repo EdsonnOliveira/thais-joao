@@ -1,6 +1,7 @@
 (function (window) {
   var STORAGE_KEY = 'jp_gift_cart_v1';
   var GIFT_MESSAGE_KEY = 'jp_gift_message_v1';
+  var GUEST_CUSTOMER_KEY = 'jp_guest_customer_v1';
   var SUPABASE_URL = 'https://mghmldhsdtbsawcmwuet.supabase.co';
   var SUPABASE_KEY = 'sb_publishable_x4ncGwsOMqCjOZAB3QthrA_ry91d6S6';
   var EXTERNAL_ITEM_ID = 'external-other-site';
@@ -160,6 +161,19 @@
     if (!client || !items.length) {
       return Promise.resolve(purchasedIds.slice());
     }
+    var stored = readGuestCustomer();
+    var customerName =
+      customer && customer.name
+        ? String(customer.name).substring(0, 100)
+        : stored && stored.name
+          ? stored.name.substring(0, 100)
+          : null;
+    var customerEmail =
+      customer && customer.email
+        ? String(customer.email).substring(0, 100)
+        : stored && stored.email
+          ? stored.email.substring(0, 100)
+          : null;
     var rows = items
       .filter(function (item) {
         return !isExternalItem(item) && !isPurchased(item.id);
@@ -167,10 +181,8 @@
       .map(function (item) {
         return {
           item_id: String(item.id),
-          guest_name:
-            customer && customer.name ? String(customer.name).substring(0, 100) : null,
-          guest_email:
-            customer && customer.email ? String(customer.email).substring(0, 100) : null,
+          guest_name: customerName,
+          guest_email: customerEmail,
         };
       });
     if (!rows.length) {
@@ -581,6 +593,47 @@
     );
   }
 
+  function readGuestCustomer() {
+    try {
+      var raw = window.localStorage.getItem(GUEST_CUSTOMER_KEY);
+      if (!raw) {
+        return null;
+      }
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') {
+        return null;
+      }
+      var name = String(parsed.name || '').trim();
+      var email = String(parsed.email || '').trim();
+      if (!name) {
+        return null;
+      }
+      return { name: name, email: email };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function writeGuestCustomer(customer) {
+    if (!customer || !String(customer.name || '').trim()) {
+      return;
+    }
+    try {
+      window.localStorage.setItem(
+        GUEST_CUSTOMER_KEY,
+        JSON.stringify({
+          name: String(customer.name || '').trim(),
+          email: String(customer.email || '').trim(),
+        }),
+      );
+    } catch (error) {}
+  }
+
+  function getGuestName() {
+    var stored = readGuestCustomer();
+    return stored ? stored.name : '';
+  }
+
   function getVirtualCardById(cardId) {
     return (
       VIRTUAL_CARDS.find(function (card) {
@@ -786,6 +839,9 @@
     truncatePresenteLabel: truncatePresenteLabel,
     readGiftMessage: readGiftMessage,
     writeGiftMessage: writeGiftMessage,
+    readGuestCustomer: readGuestCustomer,
+    writeGuestCustomer: writeGuestCustomer,
+    getGuestName: getGuestName,
     buildGiftMessagePayload: buildGiftMessagePayload,
     submitGiftMessage: submitGiftMessage,
     setCheckoutOrderNsu: setCheckoutOrderNsu,
